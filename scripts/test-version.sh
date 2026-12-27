@@ -50,6 +50,32 @@ printf '#!/bin/sh\nexit 1\n' > $T/o.git/hooks/pre-receive; chmod +x $T/o.git/hoo
 t 1 'push できません' 'push が断られたら手元のタグも消す' $R tag --yes
 git rev-parse -q --verify refs/tags/v0.2.11 >/dev/null && ng '手元に残った' || ok '手元にタグが残っていない'
 rm $T/o.git/hooks/pre-receive
+# 自動（auto-release.yml）
+merge(){ git switch -q develop; setv $1; git push -q origin develop; }
+land(){ git switch -q main; git merge -q --no-ff develop -m "m$1"; git push -q origin main; }
+auto(){ : > $T/out; GITHUB_OUTPUT=$T/out $R auto; }
+conf 'NAME=Demo' 'VERSION_FILES="Config/Base.xcconfig"' 'CHANGELOGS="CHANGELOG.md"' 'NOTE="審査に出る"' 'RELEASE_WORKFLOWS="a.yml b.yml"'
+merge 0.2.10; t 1 'v0.2.10 はリリース済み' 'next: 版の上げ忘れは止まる' $R next
+merge 0.2.13; t 1 '連番になっていません' 'next: 番号の飛びは止まる' $R next
+merge 0.2.11; t 0 'main へマージすると v0.2.11 を打ちます。審査に出る' 'next: 次の番号なら通る' $R next
+t 1 'main の履歴にありません' 'auto: develop では打たない' auto
+[ -z "$(git ls-remote --tags origin v0.2.11)" ] && ok 'ここまで v0.2.11 は打たれていない' || ng 'auto の前のタグ'
+land 0.2.11; t 0 'v0.2.11 を打ちました' 'auto: マージのあとに打つ' auto
+[ "$(git ls-remote origin 'v0.2.11^{}' | cut -f1)" = "$(git rev-parse HEAD)" ] && ok 'auto: タグはマージのコミット' || ng 'auto のタグの場所'
+[ "$(cat $T/out)" = "$(printf 'tag=v0.2.11\nworkflows=a.yml b.yml\ngithub_release=')" ] && ok 'auto: 公開のワークフローを渡す' || ng 'auto の出力'
+t 0 '公開を始めます' 'auto: 同じコミットのやり直しは続きから' auto
+grep -q '^tag=v0.2.11$' $T/out && ok 'auto: やり直しでも渡す' || ng 'やり直しの出力'
+git commit -q --allow-empty -m docs; git push -q origin main
+t 0 '何も出しません' 'auto: 版が上がっていなければ打たない' auto
+[ ! -s $T/out ] && ok 'auto: 出さないときは何も渡さない' || ng '出さないときの出力'
+git switch -q develop; git merge -q main -m back
+# 初回の準備が済むまで止めておく（AUTO_RELEASE=no）
+echo 'AUTO_RELEASE=no' >> scripts/version.conf; merge 0.2.12; t 0 'マージしても v0.2.12 は打ちません' 'next: 止めてあれば、そう言って通る' $R next
+land 0.2.12; t 0 'v0.2.12 は打ちません' 'auto: 止めてあれば打たない' auto
+[ -z "$(git ls-remote --tags origin v0.2.12)" ] && [ ! -s $T/out ] && ok 'auto: タグも出力も無い' || ng '止めてあるときのタグ'
+t 0 'v0.2.12 を打ちました' '止めてあっても、手では打てる' $R tag --yes
+t 0 '公開を始めます' 'auto: 手で打ったタグからは出す' auto
+git switch -q develop; git merge -q main -m back
 # 起点と、いろいろな版のファイル
 conf 'VERSION_FILES="package.json package-lock.json app.json pyproject.toml a/__init__.py i.iss p.plist project.yml VERSION"' 'CHANGELOGS="C.md"' 'BASELINE=0.15.0' 'extra_check() { [ -f "$1/VERSION" ] && ! grep -q 9.9.9 "$1/VERSION"; }'
 files(){ mkdir -p a; printf '{\n  "name": "x",\n  "version": "%s",\n  "d": {"version": "7.7.7"}\n}\n' $1 | tee package.json > app.json
