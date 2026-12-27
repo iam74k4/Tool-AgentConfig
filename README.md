@@ -1,21 +1,42 @@
+<img src="docs/images/icon.png" width="96" alt="">
+
 # AI Agent Config
 
-![License](https://img.shields.io/github/license/iam74k4/Tool-AgentConfig)
+**Cursor・Claude Code・GitHub Copilot で共通のルールと、手元の環境を整えるスクリプト。**
 
-Shared rules and local bootstrap tooling for Cursor, Claude Code, and GitHub Copilot.
+![platform: macOS | Linux | Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-222226?style=flat-square)
+![language: Shell](https://img.shields.io/badge/language-Shell-4EAA25?style=flat-square&logo=gnubash&logoColor=white)
+![license: MIT](https://img.shields.io/badge/license-MIT-555555?style=flat-square)
 
-## Quick start
+![rules/ の原本から、Cursor・Claude Code・GitHub Copilot 用のルールと AGENTS.md を作る流れ](docs/images/screen.png)
 
-Git is required. Every other tool in the requirements table below is optional and only disables the feature that needs it.
+## 機能
 
-1. Clone the repository next to the repositories you work with.
+- `rules/` の原本から、ツールごとのルールと `AGENTS.md` を作る
+- 手元の MCP の設定（`.cursor/mcp.json`）を作る
+- 隣にあるリポジトリをまとめた Cursor のワークスペースを作る
+- 全リポジトリで使う版・タグ・リリースの決まりと `scripts/version.sh` の原本を持つ
+
+## 動作要件
+
+| 使う機能 | 要るもの | 無いとき |
+|---|---|---|
+| 基本の準備 | Git | 止まる |
+| ワークスペースと draw.io MCP | Node.js 20 以降 | draw.io を設定から外す |
+| MarkItDown MCP | Python 3.10 以降 | 警告を出して飛ばす |
+| GitHub MCP | `GITHUB_MCP_PAT` | トークンを渡すまで外す |
+| Context7 の上限を上げる | `CONTEXT7_API_KEY` | 匿名で使う |
+
+## インストール
+
+1. 作業するリポジトリの隣に clone する。
 
    ```bash
    git clone https://github.com/iam74k4/Tool-AgentConfig.git
-   cd ai-agent-config
+   cd Tool-AgentConfig
    ```
 
-2. Run the bootstrap script for your platform.
+2. 準備のスクリプトを動かす。
 
    ```bash
    ./scripts/setup.sh
@@ -25,72 +46,33 @@ Git is required. Every other tool in the requirements table below is optional an
    .\scripts\setup.ps1
    ```
 
-3. Open the generated `<repository>.code-workspace` file in Cursor, then restart Cursor completely so it loads `.cursor/mcp.json`.
+3. できた `<リポジトリ>.code-workspace` を Cursor で開き、Cursor を完全に終了して開き直す（`.cursor/mcp.json` を読み込ませるため）。
 
-Setup creates a local MCP configuration, optionally installs MarkItDown, and generates the workspace file. Re-run it whenever sibling repositories change.
+隣のリポジトリが増減したら、もう一度動かす。
 
-## Requirements
+## 使い方
 
-| Feature | Requirement | Behavior when unavailable |
-|---|---|---|
-| Core setup | Git | Setup stops because Git is required |
-| Workspace and draw.io MCP | Node.js 20+ | draw.io is omitted from local MCP config |
-| MarkItDown MCP | Python 3.10+ | MarkItDown is skipped with a warning |
-| GitHub MCP | `GITHUB_MCP_PAT` | GitHub MCP is omitted until a token is provided |
-| Higher Context7 limits | `CONTEXT7_API_KEY` | Context7 uses anonymous access |
+ルールは `rules/` を直してから、写しを作り直す。`.cursor/rules/generated/`・`.claude/rules/`・`.github/instructions/` は手で直さない。
 
-`GITHUB_PAT` and `GITHUB_TOKEN` are accepted as compatibility aliases. Tokens are read from the environment and written only to the gitignored `.cursor/mcp.json`, which is created with owner-only permissions. Setup warns when it falls back to `GITHUB_TOKEN`, because CI systems and other tooling set that variable automatically.
-
-## Commands
-
-| Command | Purpose |
-|---|---|
-| `./scripts/setup.sh` | macOS/Linux bootstrap |
-| `.\scripts\setup.ps1` | Windows PowerShell bootstrap |
-| `./scripts/doctor.sh` | Non-destructive macOS/Linux diagnostic |
-| `.\scripts\doctor.ps1` | Non-destructive Windows diagnostic |
-| `node scripts/sync-rules.mjs` | Regenerate tool-specific rule adapters |
-| `node scripts/sync-rules.mjs --check` | Fail if generated adapters have drifted |
-| `./scripts/version.sh check` | Show what the next release would tag, without tagging it |
-| `./scripts/test-version.sh templates/version.sh` | Test the shared version script in throwaway repositories |
-
-Useful setup options are `--no-venv`, `--no-mcp`, and `--no-workspace` for Bash; PowerShell equivalents use `-NoVenv`, `-NoMcp`, and `-NoWorkspace`. `--dry-run` and `-DryRun` report what would change without writing files. Use `--force` or `-Force` only to replace an existing local MCP config.
-
-## Rule model
-
-```mermaid
-flowchart TD
-  canonical[Canonical_rules] --> adapters[Generated_adapters]
-  canonical --> shared[Shared_sections]
-  adapters --> cursor[Cursor_MDC]
-  adapters --> claude[Claude_rules]
-  adapters --> copilot[Copilot_path_instructions]
-  shared --> agents[AGENTS_md]
-  shared --> copilotdoc[Copilot_repository_instructions]
+```bash
+node scripts/sync-rules.mjs            # 写しを作り直す
+node scripts/sync-rules.mjs --check    # 写しがずれていたら失敗する
+./scripts/doctor.sh                    # 環境を調べる（何も変えない）
 ```
 
-- `rules/` is the single source of shared, path-aware rules.
-- `.cursor/rules/generated/`, `.claude/rules/`, and `.github/instructions/` are generated in full; do not edit them.
-- `AGENTS.md` and `.github/copilot-instructions.md` keep their hand-written sections and have the always-applied rules spliced between their `generated:rules` markers.
-- Edit `rules/`, then run the sync command. `--check` fails when a generated file or section has drifted.
-- Tool-specific MCP instructions stay in `.cursor/rules/mcp/`.
+オプションと全コマンドは [docs/setup.md](docs/setup.md)。
 
-## Workspace
+## ドキュメント
 
-The generated workspace includes this repository and every Git repository beside it. It also generates matching `Git: fetch all workspaces` and `Git: status all workspaces` tasks, preventing folder/task drift.
+| 文書 | 中身 |
+|---|---|
+| [docs/setup.md](docs/setup.md) | 必要なもの、コマンド、ルールの仕組み、ワークスペース |
+| [docs/release-policy.md](docs/release-policy.md) | 全リポジトリ共通の、版・タグ・リリースの決まり |
+| [rules/docs/readme.md](rules/docs/readme.md) | 全リポジトリ共通の、README の型 |
+| [.cursor/README.md](.cursor/README.md) | Cursor 用の設定の目次 |
+| [.cursor/docs/mcp.md](.cursor/docs/mcp.md) | MCP の設定と安全 |
+| [.cursor/scripts/README.md](.cursor/scripts/README.md) | MCP を動かすスクリプト |
 
-## Versions and releases
-
-Every repository follows the same rules for versions, tags, and build numbers. They are described in [docs/release-policy.md](docs/release-policy.md) and enforced by `scripts/version.sh`, which is the same file everywhere. `templates/version.sh` is the original; this repository's own version is in `VERSION`.
-
-## Documentation
-
-- `.cursor/README.md`: Cursor-specific index
-- `.cursor/docs/mcp.md`: local MCP configuration and security
-- `.cursor/scripts/README.md`: Cursor MCP wrapper scripts
-- `docs/release-policy.md`: version, tag, and release rules shared by every repository
-- `rules/`: common rule sources
-
-## License
+## ライセンス
 
 [MIT](LICENSE)
