@@ -51,6 +51,8 @@ Setup creates a local MCP configuration, optionally installs MarkItDown, and gen
 | `.\scripts\doctor.ps1` | Non-destructive Windows diagnostic |
 | `node scripts/sync-rules.mjs` | Regenerate tool-specific rule adapters |
 | `node scripts/sync-rules.mjs --check` | Fail if generated adapters have drifted |
+| `./scripts/version.sh check` | Show what the next release would tag, without tagging it |
+| `./scripts/test-version.sh templates/version.sh` | Test the shared version script in throwaway repositories |
 
 Useful setup options are `--no-venv`, `--no-mcp`, and `--no-workspace` for Bash; PowerShell equivalents use `-NoVenv`, `-NoMcp`, and `-NoWorkspace`. `--dry-run` and `-DryRun` report what would change without writing files. Use `--force` or `-Force` only to replace an existing local MCP config.
 
@@ -77,12 +79,16 @@ flowchart TD
 
 The generated workspace includes this repository and every Git repository beside it. It also generates matching `Git: fetch all workspaces` and `Git: status all workspaces` tasks, preventing folder/task drift.
 
+## Versions and releases
+
+Every repository follows the same rules for versions, tags, and build numbers. They are described in [docs/release-policy.md](docs/release-policy.md) and enforced by `scripts/version.sh`, which is the same file everywhere. `templates/version.sh` is the original; this repository's own version is in `VERSION`.
+
 ## Documentation
 
 - `.cursor/README.md`: Cursor-specific index
 - `.cursor/docs/mcp.md`: local MCP configuration and security
 - `.cursor/scripts/README.md`: Cursor MCP wrapper scripts
-- `docs/release-policy.md`: release and historical-tag policy
+- `docs/release-policy.md`: version, tag, and release rules shared by every repository
 - `rules/`: common rule sources
 
 ## License
