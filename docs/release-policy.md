@@ -18,36 +18,42 @@ These rules hold in every repository. `scripts/version.sh` enforces them, and wh
 
 ## Order of a release
 
-1. Merge the release into the release branch, which is `main` unless `version.conf` says otherwise.
-2. Run `scripts/version.sh check`. It shows what would be tagged and changes nothing.
-3. Run `scripts/version.sh tag`.
-4. Build, submit, or publish from the tagged commit. Where CI does this, the tag starts it and `version.sh verify` runs first. Where it is done by hand, `version.sh at-tag` checks the commit.
-5. Create the GitHub Release once the version is actually out.
+1. On `develop`, set the version and the changelog heading to the release.
+2. Open a pull request from `develop` to `main`. `auto-release.yml` shows the tag that the merge creates. It fails when the version is already released, skips a number, or does not match the changelog.
+3. Merge it with a merge commit. A squash gives `main` a commit that `develop` does not have, and the next release then conflicts.
+4. `auto-release.yml` tags the merge commit and starts the workflows in `RELEASE_WORKFLOWS` on `main`, with the tag as input. Each of them runs `version.sh verify` first, then builds, submits, or publishes the tagged commit.
+5. Create the GitHub Release once the version is actually out. The release workflow does this, or `auto-release.yml` when `version.conf` has `GITHUB_RELEASE=yes`.
+6. Move the version on `develop` to the next one.
 
-A tag can start a review or a public release that cannot be taken back, so only the owner of the repository creates it, or someone the owner asked.
+Merging `develop` into `main` can start a review or a public release that cannot be taken back. Only the owner of the repository merges it, or someone the owner asked.
+
+- **Releases built by hand.** Where signing keys stay on the owner's machine, `RELEASE_WORKFLOWS` is empty and the merge only creates the tag. Check out the tag and run `version.sh at-tag` before building.
+- **Hotfixes.** A merge into `main` from any other branch creates no tag. Run `scripts/version.sh check`, then `scripts/version.sh tag`. Pushing the tag takes the same path from step 4.
+- **Before the first release.** `AUTO_RELEASE=no` in `version.conf` stops the merge from tagging. Remove it in the pull request that prepares the release.
+- **After a failure.** Re-run the failed run. The tag is not pushed twice. If the fix changes the code, release the next version.
 
 ## CI
 
 - Run checks on pull requests, and by hand when needed. Do not repeat them on the push that a merge makes, unless a deployment waits for that run.
-- Run releases on version tags only.
+- Start release workflows with `workflow_dispatch` and a `tag` input. A tag pushed with `GITHUB_TOKEN` starts no other workflow.
 - Send test builds by hand from the development branch.
+- Pin actions to a commit SHA with the version in a comment, and let Dependabot update both.
+- Give every workflow `permissions`, every job `timeout-minutes`, and every pull request check a `concurrency` group.
 
-## Protecting tags
+## Protecting releases
 
-A tag can point at any commit, so protect `v*` before a workflow with secrets listens to it:
-
-1. In **Settings → Rules → Rulesets**, block updates and deletions of `v*` tags with no bypass.
-2. In a second ruleset, restrict the creation of `v*` tags and let only repository admins bypass it.
-3. Then allow the tag pattern `v*` in the environment that holds the release secrets.
+1. In **Settings → Rules → Rulesets**, protect `main` and `develop`: require a pull request and the checks, and block deletions and force pushes. Allow only merge commits into `main`.
+2. In a tag ruleset, block updates and deletions of `v*` tags with no bypass. Do not restrict their creation, which would stop `auto-release.yml`.
+3. In the environment that holds the release secrets, allow only the branches that need them: `main`, and `develop` where it sends test builds. Do not allow tags, because a tag can point at any commit.
 
 ## Adding a repository
 
-1. Copy `templates/version.sh` and `templates/version.conf` into `scripts/`, and keep `version.sh` executable.
+1. Copy `templates/version.sh` and `templates/version.conf` into `scripts/`, and keep `version.sh` executable. Copy `templates/auto-release.yml` into `.github/workflows/`.
 2. Edit `version.conf` only. Its options are listed at the top of `version.sh`.
 3. Run `scripts/version.sh files`, then `scripts/version.sh check`.
-4. In a release workflow, check out with `fetch-depth: 0` and run `./scripts/version.sh verify "$GITHUB_REF_NAME"` before anything else.
+4. In each workflow named in `RELEASE_WORKFLOWS`, add the `tag` input, check out `${{ inputs.tag }}` with `fetch-depth: 0`, and run `./scripts/version.sh verify "$TAG"` before anything else.
 
-`templates/version.sh` is the original. Fix it here, run `scripts/test-version.sh templates/version.sh`, then copy it to the other repositories unchanged.
+`templates/version.sh` and `templates/auto-release.yml` are the originals. Fix them here, run `scripts/test-version.sh templates/version.sh`, then copy them to the other repositories unchanged.
 
 ## Historical tags in this repository
 
